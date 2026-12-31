@@ -1,7 +1,7 @@
 /* ====== روضة نور ومكة — لوحة الإدارة ====== */
 let D = null;                 // كل البيانات
 let VIEW = 'home';
-const UI = { finTab: 'payments', attDate: null, attClass: '', stQ: '', stClass: '', stStatus: 'active', repMonth: null, expMonth: '' };
+const UI = { finTab: 'payments', stQ: '', stClass: '', stStatus: 'active', repMonth: null, expMonth: '' };
 
 /* ---------- أدوات ---------- */
 const $ = s => document.querySelector(s);
@@ -14,8 +14,6 @@ const initial = name => (String(name || '؟').trim()[0] || '؟');
 const fmtDate = d => { if (!d) return '—'; const [y, m, dd] = String(d).split('-'); return dd ? `${+dd}/${+m}/${y}` : d; };
 const monthOf = d => String(d || '').slice(0, 7);
 const monthName = m => { if (!m) return ''; const [y, mo] = m.split('-'); return new Date(+y, +mo - 1, 1).toLocaleDateString('ar-SA-u-ca-gregory', { month: 'long', year: 'numeric' }); };
-const STATUS = { present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'غائب بعذر' };
-const STATUS_TAG = { present: 'ok', absent: 'bad', late: 'warn', excused: 'info' };
 const NOTE_TYPES = ['عام', 'سلوك', 'تعلّم', 'وجبات', 'نوم', 'صحة'];
 const MOODS = ['', 'سعيد', 'نشيط', 'هادئ', 'متعب', 'منزعج'];
 
@@ -35,7 +33,7 @@ async function api(method, url, body) {
 let lastSig = '', lastLoad = 0;
 async function load() {
   const d = await api('GET', '/api/all');
-  if (d) { D = d; lastSig = JSON.stringify(d); lastLoad = Date.now(); UI.attDate ||= d.today; UI.repMonth ||= monthOf(d.today); render(); }
+  if (d) { D = d; lastSig = JSON.stringify(d); lastLoad = Date.now(); UI.repMonth ||= monthOf(d.today); render(); }
 }
 // تحديث تلقائي: كل دقيقة وعند الرجوع للتطبيق، بدون إزعاج من يكتب أو يملأ نموذجاً
 function canRefresh() {
@@ -88,7 +86,6 @@ const classes = () => {
   D.students.forEach(s => { if (s.grade && !names.includes(s.grade)) names.push(s.grade); });
   return names;
 };
-const attOf = (id, date) => D.attendance.find(a => a.studentId === id && a.date === date);
 const studentById = id => D.students.find(s => s.id === id);
 function lastMonths(n) {
   const out = []; const [y, m] = D.today.split('-').map(Number);
@@ -133,9 +130,9 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 const ME = () => D.me || { admin: true, perms: [] };
 const can = p => ME().admin || (ME().perms || []).includes(p);
 const canFin = () => can('finance') || can('reports');
-const VIEW_PERM = { attendance: 'attendance', students: 'students', teach: 'teach', finance: 'finance', staff: 'staff', reports: 'reports', accounts: 'reports', appearance: 'settings' };
+const VIEW_PERM = { students: 'students', teach: 'teach', finance: 'finance', staff: 'staff', reports: 'reports', accounts: 'reports', appearance: 'settings' };
 const viewAllowed = v => !VIEW_PERM[v] || can(VIEW_PERM[v]);
-const PERM_LABELS = { attendance: '✅ الحضور', students: '👧 الطلاب (إضافة وتعديل)', teach: '📚 التعليم والدرجات', finance: '💰 المالية (دفعات، مصروفات، كتب)',
+const PERM_LABELS = { students: '👧 الطلاب (إضافة وتعديل)', teach: '📚 التعليم والدرجات', finance: '💰 المالية (دفعات، مصروفات، كتب)',
   reports: '📊 التقارير ونصيب الشركاء', staff: '🧑‍🏫 الموظفون والرواتب', comms: '📣 الإعلانات والملاحظات اليومية', settings: '⚙️ الإعدادات والمظهر', delete: '🗑️ الحذف' };
 
 function render() {
@@ -161,8 +158,6 @@ const VIEWS = {};
 VIEWS.home = () => {
   const act_ = active();
   const today = D.today, m = monthOf(today);
-  const present = act_.filter(s => ['present', 'late'].includes(attOf(s.id, today)?.status)).length;
-  const marked = act_.filter(s => attOf(s.id, today)).length;
   const mf = monthFin(m), income = mf.inc, spent = mf.out;
   const debtors = canFin() ? debtRows() : [];
   const owed = sumBy(debtors, x => x.fees + x.books);
@@ -176,7 +171,7 @@ VIEWS.home = () => {
     <div class="actions">${installPrompt && !isInstalled() ? '<button class="btn" onclick="installApp()">📲 تثبيت التطبيق</button>' : ''}${can('students') ? '<button class="btn primary" onclick="studentForm()">+ طالب جديد</button>' : ''}${can('finance') ? '<button class="btn" onclick="paymentForm()">+ تسجيل دفعة</button>' : ''}</div></div>
   ${!ME().admin ? `<p class="muted" style="margin-top:-6px">مرحباً ${esc(ME().name)} 👋</p>` : ''}
   <div class="figures"${canFin() ? '' : ' style="grid-template-columns:1fr"'}>
-    <button class="fig" onclick="go('attendance')"><span>حضور اليوم</span><b class="num">${present} / ${act_.length}</b><small>${marked < act_.length ? `بقي ${act_.length - marked} بدون تسجيل` : 'اكتمل التسجيل'}</small></button>
+    <button class="fig" onclick="go('students')"><span>الطلاب المستمرون</span><b class="num">${act_.length}</b><small>طالب</small></button>
     ${canFin() ? `<button class="fig" onclick="UI.finTab='payments';go('finance')"><span>إجمالي إيرادات هذا الشهر</span><b class="num money-ok">${fmt(income)}</b><small>${mf.books || mf.other ? `رسوم ${fmt(mf.fees)}${mf.books ? ` · كتب ${fmt(mf.books)}` : ''}${mf.other ? ` · إيرادات أخرى ${fmt(mf.other)}` : ''}` : cur()}</small></button>
     <button class="fig" onclick="UI.finTab='debts';go('finance')"><span>مبالغ متأخرة</span><b class="num money-bad">${fmt(owed)}</b><small>${debtors.length} طالب</small></button>
     <button class="fig" onclick="go('reports')"><span>صافي الشهر</span><b class="num">${fmt(income - spent)}</b><small>${partners().map(p => `${esc(p.name)}: ${fmt((income - spent) * N(p.share) / 100)}`).join(' · ')}</small></button>` : ''}
@@ -201,41 +196,6 @@ VIEWS.home = () => {
   </div>`;
 };
 
-function attendanceBoard(date, cls) {
-  const list = active().filter(s => !cls || s.grade === cls);
-  if (!list.length) return `<div class="empty">لا يوجد طلاب مستمرون بعد<br><button class="btn primary" onclick="studentForm()">أضف أول طالب</button></div>`;
-  const groups = {};
-  list.forEach(s => (groups[s.grade || 'بدون صف'] ||= []).push(s));
-  return Object.keys(groups).sort().map(g => {
-    const kids = groups[g];
-    const p = kids.filter(s => ['present', 'late'].includes(attOf(s.id, date)?.status)).length;
-    return `<div class="board-class"><h3>${/^[\d٠-٩]+$/.test(g) ? 'صف ' : ''}${esc(g)} <span class="tag mute">${p}/${kids.length}</span></h3><div class="board">
-      ${kids.map(s => { const a = attOf(s.id, date); const st = a?.status || '';
-        return `<button class="kid ${st}" onclick="cycleAtt('${s.id}','${date}')" title="اضغط لتغيير الحالة">
-          <span class="av">${esc(initial(s.name))}</span><span class="nm">${esc(s.name)}</span>
-          <span class="st">${st ? STATUS[st] + (a.checkIn ? ' ' + esc(a.checkIn) : '') : 'لم يُسجّل'}</span>
-</button>`; }).join('')}
-    </div></div>`;
-  }).join('') + `<div class="board-legend"><span>اضغط على الطفل للتبديل:</span><span><i style="background:var(--palm)"></i>حاضر</span><span><i style="background:var(--rose)"></i>غائب</span><span><i style="background:var(--sun)"></i>متأخر</span><span><i style="background:var(--sky)"></i>بعذر</span></div>`;
-}
-const CYCLE = ['', 'present', 'absent', 'late', 'excused'];
-async function cycleAtt(id, date) {
-  if (!can('attendance')) return toast('ليس لديك صلاحية تسجيل الحضور', true);
-  const cur_ = attOf(id, date)?.status || '';
-  const next = CYCLE[(CYCLE.indexOf(cur_) + 1) % CYCLE.length];
-  // تحديث فوري في الواجهة ثم الحفظ
-  const ix = D.attendance.findIndex(a => a.studentId === id && a.date === date);
-  if (next) { if (ix >= 0) D.attendance[ix].status = next; else D.attendance.push({ studentId: id, date, status: next }); }
-  else if (ix >= 0) D.attendance.splice(ix, 1);
-  render();
-  await act('POST', '/api/attendance', { studentId: id, date, status: next || 'clear' });
-}
-async function markAllPresent(date) {
-  date = date || D.today;
-  const ids = active().filter(s => !attOf(s.id, date) && (!UI.attClass || VIEW !== 'attendance' || s.grade === UI.attClass)).map(s => s.id);
-  if (!ids.length) return;
-  await act('POST', '/api/attendance/bulk', { studentIds: ids, date, status: 'present' }, `تم تسجيل ${ids.length} طالب حاضرين`);
-}
 function chart6() {
   const ms = lastMonths(6);
   const data = ms.map(m => { const f = monthFin(m); return { m, i: f.inc, o: f.out }; });
@@ -244,54 +204,6 @@ function chart6() {
     <div class="bar in" style="height:${d.i / max * 100}%" title="إجمالي الإيرادات ${fmt(d.i)}"></div>
     <div class="bar out" style="height:${d.o / max * 100}%" title="مصروفات ${fmt(d.o)}"></div></div>
     <label>${new Date(d.m + '-15').toLocaleDateString('ar-SA-u-ca-gregory', { month: 'short' })}</label></div>`).join('')}</div>`;
-}
-
-/* ---------- الحضور ---------- */
-VIEWS.attendance = () => {
-  const date = UI.attDate, cls = UI.attClass;
-  const list = active().filter(s => !cls || s.grade === cls);
-  const absents = list.filter(s => attOf(s.id, date)?.status === 'absent' && s.parent_phone);
-  return `
-  <div class="head"><div><h1>الحضور والانصراف</h1><p>${dayName(date)} · ${hijri(date)}</p></div>
-    <div class="actions"><button class="btn primary" onclick="markAllPresent(UI.attDate)">تسجيل الباقين حاضرين</button></div></div>
-  <div class="filters">
-    <input type="date" value="${date}" max="${D.today}" onchange="UI.attDate=this.value;render()" aria-label="التاريخ">
-    <select onchange="UI.attClass=this.value;render()" aria-label="الصف"><option value="">كل الصفوف</option>${classes().map(c => `<option ${c === cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-  </div>
-  <section class="panel">${attendanceBoard(date, cls)}</section>
-
-  <section class="panel"><h2>تفاصيل اليوم والانصراف</h2>
-    <div class="tbl-wrap"><table><thead><tr><th>الطفل</th><th>الصف</th><th>الحالة</th><th>الدخول</th><th>الانصراف</th><th></th></tr></thead><tbody>
-    ${list.map(s => { const a = attOf(s.id, date);
-      return `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.grade || '')}</td>
-      <td>${a ? `<span class="tag ${STATUS_TAG[a.status]}">${STATUS[a.status]}</span>` : '<span class="tag mute">لم يُسجّل</span>'}</td>
-      <td class="num">${esc(a?.checkIn || '—')}</td><td class="num">${esc(a?.checkOut || '—')}${a?.pickedUpBy ? `<div class="muted">استلمه: ${esc(a.pickedUpBy)}</div>` : ''}</td>
-      <td class="actions">${a && ['present', 'late'].includes(a.status) && !a.checkOut && date === D.today ? `<button class="btn sm" onclick="checkOut('${s.id}')">تسجيل انصراف</button>` : ''}
-        ${a?.status === 'absent' && s.parent_phone ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${absenceLink(s, date)}">إبلاغ ولي الأمر</a>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">لا يوجد طلاب</td></tr>'}
-    </tbody></table></div>
-    ${absents.length > 1 ? `<p class="muted">يوجد ${absents.length} غائبين لديهم أرقام — استخدم زر "إبلاغ ولي الأمر" لكل واحد.</p>` : ''}
-  </section>
-
-  <section class="panel"><h2>تقرير الحضور الشهري — ${monthName(monthOf(date))}</h2>${monthlyAttendance(monthOf(date), list)}</section>`;
-};
-function monthlyAttendance(m, list) {
-  const recs = D.attendance.filter(a => monthOf(a.date) === m);
-  const days = [...new Set(recs.map(a => a.date))].length;
-  if (!days) return '<p class="empty">لا توجد سجلات حضور لهذا الشهر</p>';
-  return `<p class="muted">عدد أيام الدوام المسجلة: ${days}</p><div class="tbl-wrap"><table><thead><tr><th>الطفل</th><th>حاضر</th><th>متأخر</th><th>غائب</th><th>بعذر</th><th>نسبة الحضور</th></tr></thead><tbody>
-  ${list.map(s => { const r = recs.filter(a => a.studentId === s.id); const c = k => r.filter(a => a.status === k).length;
-    const rate = r.length ? Math.round((c('present') + c('late')) / r.length * 100) : null;
-    return `<tr><td>${esc(s.name)}</td><td class="num">${c('present')}</td><td class="num">${c('late')}</td><td class="num">${c('absent')}</td><td class="num">${c('excused')}</td>
-    <td>${rate === null ? '—' : `<span class="tag ${rate >= 85 ? 'ok' : rate >= 70 ? 'warn' : 'bad'}">${rate}٪</span>`}</td></tr>`; }).join('')}</tbody></table></div>`;
-}
-async function checkOut(id) {
-  const s = studentById(id);
-  const who = prompt(`من استلم ${s.name}؟`, s.parent_name || '');
-  if (who === null) return;
-  await act('POST', '/api/attendance', { studentId: id, checkOut: true, pickedUpBy: who }, 'تم تسجيل الانصراف');
-}
-function absenceLink(s, date) {
-  return waLink(s.parent_phone, `السلام عليكم ${s.parent_name ? 'أ. ' + s.parent_name : 'ولي أمر الطالب'}،\nنود إبلاغكم بأن ${s.name} غائب اليوم ${dayName(date)}.\nنتمنى له دوام الصحة، ونرجو إبلاغنا بسبب الغياب.\n${D.settings.schoolName}`);
 }
 
 /* ---------- الطلاب ---------- */
@@ -309,30 +221,30 @@ VIEWS.students = () => {
     <select onchange="UI.stClass=this.value;render()" aria-label="الصف"><option value="">كل الصفوف</option>${classes().map(c => `<option ${c === UI.stClass ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <select onchange="UI.stStatus=this.value;render()" aria-label="الحالة">${[['active', 'المستمرون'], ['inactive', 'المنقطعون'], ['all', 'الكل']].map(([v, l]) => `<option value="${v}" ${v === UI.stStatus ? 'selected' : ''}>${l}</option>`).join('')}</select>
   </div>
-  <section class="panel"><div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>الصف</th><th>تاريخ الالتحاق</th><th>ولي الأمر</th>${canFin() ? '<th>الرسم الشهري</th><th>المستحق</th><th>المدفوع</th><th>المتبقي</th>' : ''}<th>اليوم</th></tr></thead><tbody>
+  <section class="panel"><div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>الصف</th><th>تاريخ الالتحاق</th><th>ولي الأمر</th>${canFin() ? '<th>الرسم الشهري</th><th>المستحق</th><th>المدفوع</th><th>المتبقي</th>' : ''}</tr></thead><tbody>
   ${studentRows(list)}
   </tbody></table></div></section>`;
 };
 
 // صفوف جدول الطلاب مجمّعة حسب الصف، تحت كل صف سطر إجمالي، وفي النهاية الإجمالي العام
 function studentRows(list) {
-  if (!list.length) return `<tr><td colspan="9" class="empty">${D.students.length ? 'لا يوجد طلاب بهذه المواصفات' : 'لم تسجّل أي طالب بعد<br><button class="btn primary" onclick="studentForm()">أضف أول طالب</button>'}</td></tr>`;
+  if (!list.length) return `<tr><td colspan="8" class="empty">${D.students.length ? 'لا يوجد طلاب بهذه المواصفات' : 'لم تسجّل أي طالب بعد<br><button class="btn primary" onclick="studentForm()">أضف أول طالب</button>'}</td></tr>`;
   const order = classes();
   const groups = {};
   list.forEach(s => (groups[s.grade || 'بدون صف'] ||= []).push(s));
   const keys = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999) || a.localeCompare(b, 'ar'));
   const T = { n: 0, fee: 0, due: 0, paid: 0, rem: 0 };
-  const row = s => { const b = bal(s); const a = attOf(s.id, D.today);
+  const row = s => { const b = bal(s);
     return `<tr class="click ${s.status === 'inactive' ? 'dim' : ''}" onclick="openStudent('${s.id}')" tabindex="0" onkeydown="if(event.key==='Enter')openStudent('${s.id}')">
       <td><b>${esc(s.name)}</b>${s.status === 'inactive' ? ' <span class="tag warn">منقطع</span>' : ''}</td>
       <td>${esc(s.grade || '—')}</td><td class="num" style="white-space:nowrap">${esc(fmtDate(s.join_date))}</td><td>${esc(s.parent_name || '')}<div class="muted num">${esc(s.parent_phone || '')}</div></td>
       ${canFin() ? `<td>${money(N(s.monthlyFee) - N(s.discount))}${N(s.discount) ? `<div class="muted">خصم ${fmt(s.discount)}</div>` : ''}</td>
       <td>${money(b.totalDue)}</td><td class="money-ok">${money(b.paid)}</td>
       <td class="${b.remaining > 0 ? 'money-bad' : 'money-ok'}">${money(b.remaining)}</td>` : ''}
-      <td>${s.status === 'inactive' ? '—' : a ? `<span class="tag ${STATUS_TAG[a.status]}">${STATUS[a.status]}</span>` : '<span class="tag mute">—</span>'}</td></tr>`; };
-  const sumRow = (label, t, cls) => !canFin() ? `<tr class="${cls}"><td colspan="5"><b>${label}</b> <span class="muted">${t.n} طالب</span></td></tr>` : `<tr class="${cls}"><td colspan="4"><b>${label}</b> <span class="muted">${t.n} طالب</span></td>
+      </tr>`; };
+  const sumRow = (label, t, cls) => !canFin() ? `<tr class="${cls}"><td colspan="4"><b>${label}</b> <span class="muted">${t.n} طالب</span></td></tr>` : `<tr class="${cls}"><td colspan="4"><b>${label}</b> <span class="muted">${t.n} طالب</span></td>
     <td><b>${money(t.fee)}</b></td><td><b>${money(t.due)}</b></td><td class="money-ok"><b>${money(t.paid)}</b></td>
-    <td class="${t.rem > 0.009 ? 'money-bad' : 'money-ok'}"><b>${money(t.rem)}</b></td><td></td></tr>`;
+    <td class="${t.rem > 0.009 ? 'money-bad' : 'money-ok'}"><b>${money(t.rem)}</b></td></tr>`;
   let html = '';
   for (const k of keys) {
     const ss = groups[k].sort((a, b) => String(a.join_date || '9999').localeCompare(String(b.join_date || '9999')) || String(a.name).localeCompare(String(b.name), 'ar'));
@@ -351,8 +263,6 @@ function openStudent(id) {
   const pays = D.payments.filter(p => p.studentId === id);
   const books = D.books.filter(x => x.studentId === id);
   const notes = D.notes.filter(n => n.studentId === id).slice(0, 8);
-  const att = D.attendance.filter(a => a.studentId === id);
-  const rate = att.length ? Math.round(att.filter(a => ['present', 'late'].includes(a.status)).length / att.length * 100) : null;
   modal(`
     <div class="profile-top"><div class="av">${esc(initial(s.name))}</div><div><h2 style="margin:0">${esc(s.name)}</h2>
       <div class="muted">${esc(s.grade || 'بدون صف')} · ملتحق ${esc(s.join_date || '—')}</div>
@@ -361,8 +271,8 @@ function openStudent(id) {
     ${canFin() ? `<div class="figures" style="grid-template-columns:repeat(3,1fr)">
       <div class="fig"><span>المستحق</span><b>${fmt(b.totalDue)}</b><small>${esc(b.desc)}${b.booksTotal ? ` + كتب ${fmt(b.booksTotal)}` : ''}${b.oneTime ? ` − خصم ${fmt(b.oneTime)}${s.oneTimeDiscountNote ? ' (' + esc(s.oneTimeDiscountNote) + ')' : ''}` : ''}</small></div>
       <div class="fig"><span>المدفوع</span><b class="money-ok">${fmt(b.paid)}</b><small>${pays.length} دفعة</small></div>
-      <div class="fig"><span>المتبقي</span><b class="${b.remaining > 0 ? 'money-bad' : 'money-ok'}">${fmt(b.remaining)}</b><small>${booksOwed(s) ? `+ كتب غير مسدّدة ${fmt(booksOwed(s))}` : ''}${rate !== null ? `${booksOwed(s) ? ' · ' : ''}حضور ${rate}٪` : ''}</small></div>
-    </div>` : rate !== null ? `<p class="muted">نسبة الحضور: ${rate}٪</p>` : ''}
+      <div class="fig"><span>المتبقي</span><b class="${b.remaining > 0 ? 'money-bad' : 'money-ok'}">${fmt(b.remaining)}</b><small>${booksOwed(s) ? `+ كتب غير مسدّدة ${fmt(booksOwed(s))}` : ''}</small></div>
+    </div>` : ''}
 
     <div class="actions" style="margin-bottom:16px">
       ${can('finance') ? `<button type="button" class="btn primary" onclick="paymentForm('${id}')">+ دفعة</button>
@@ -373,7 +283,7 @@ function openStudent(id) {
     </div>
 
     <fieldset><legend>بوابة ولي الأمر</legend>
-      <p class="muted" style="margin-top:0">رابط خاص يرى منه ولي الأمر الرسوم والحضور والملاحظات والإعلانات، بدون كلمة مرور.</p>
+      <p class="muted" style="margin-top:0">رابط خاص يرى منه ولي الأمر الرسوم والملاحظات والإعلانات، بدون كلمة مرور.</p>
       <div class="actions">
         ${s.parent_phone ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${waLink(s.parent_phone, `السلام عليكم، هذا رابط متابعة ${s.name} في ${D.settings.schoolName}:\n${portalUrl(s)}`)}">إرسال الرابط بواتساب</a>` : ''}
         <button type="button" class="btn sm" onclick="navigator.clipboard.writeText('${portalUrl(s)}').then(()=>toast('تم نسخ الرابط'))">نسخ الرابط</button>
@@ -1267,10 +1177,10 @@ function usersPanel() {
       : '<p class="empty">لا يوجد مستخدمون غيرك بعد</p>'}
     <p class="muted">يدخل المستخدم من صفحة الدخول باسم المستخدم وكلمة المرور. أنت تدخل بكلمة المرور فقط (اترك اسم المستخدم فارغاً).</p></section>`;
 }
-const PRESETS = { teacher: ['attendance', 'teach', 'comms'], accountant: ['finance', 'reports', 'students'], all: PERMS_ALL() };
+const PRESETS = { teacher: ['teach', 'comms'], accountant: ['finance', 'reports', 'students'], all: PERMS_ALL() };
 function PERMS_ALL() { return Object.keys(PERM_LABELS); }
 function userForm(id) {
-  const u = id ? USERS.find(x => x.id === id) : { perms: ['attendance', 'teach'], active: true };
+  const u = id ? USERS.find(x => x.id === id) : { perms: ['teach'], active: true };
   modal(`<h2>${id ? 'تعديل ' + esc(u.name) : 'مستخدم جديد'}</h2><div class="grid g2">
     <label class="f">الاسم *<input name="name" required value="${esc(u.name || '')}" placeholder="مثال: أ. سارة"></label>
     <label class="f">اسم المستخدم (للدخول) *<input name="username" required ${id ? 'disabled' : ''} value="${esc(u.username || '')}" placeholder="مثال: sara" autocapitalize="off" autocomplete="off"></label>
