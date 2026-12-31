@@ -3,6 +3,7 @@
    يُحفظ آخر مظهر في المتصفح حتى يظهر فوراً قبل تحميل البيانات. */
 (function () {
   const PALETTES = [
+    { id: 'noor', name: 'نور ومكة (المميز)', primary: '#087F7A', accent: '#FFB020' },
     { id: 'palm', name: 'أخضر النخيل', primary: '#1F7A5C', accent: '#F2B33D' },
     { id: 'blue', name: 'أزرق', primary: '#2563A8', accent: '#F2B33D' },
     { id: 'teal', name: 'فيروزي', primary: '#0E7C86', accent: '#F4A63A' },
@@ -24,20 +25,22 @@
     { id: 'xlarge', name: 'كبير جداً', fs: 1.25 },
     { id: 'huge', name: 'ضخم', fs: 1.4 },
   ];
-  const DEFAULTS = { palette: 'palm', primary: '#1F7A5C', accent: '#F2B33D', size: 'large', font: 'plex', dark: false, images: {}, v: 0 };
+  const DEFAULTS = { palette: 'noor', primary: '#087F7A', accent: '#FFB020', size: 'large', font: 'plex', dark: false, images: {}, v: 2 };
 
   // مزج لونين: t = نسبة اللون الثاني
   function hex(c) { c = String(c || '').replace('#', ''); if (c.length === 3) c = c.split('').map(x => x + x).join(''); const n = parseInt(c, 16); return isNaN(n) ? [0, 0, 0] : [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function mix(a, b, t) { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
 
   function apply(a) {
+    // ترحيل مرة واحدة للمظهر المميز الجديد، مع الحفاظ على الخط والحجم والوضع الليلي والصور
+    if (a && (a.v || 0) < 2) a = { ...a, palette: 'noor', primary: DEFAULTS.primary, accent: DEFAULTS.accent, v: 2 };
     a = Object.assign({}, DEFAULTS, a || {});
     const pal = PALETTES.find(p => p.id === a.palette);
     const primary = a.palette === 'custom' || !pal ? a.primary : pal.primary;
     const accent = a.palette === 'custom' || !pal ? a.accent : pal.accent;
     const dark = !!a.dark;
     const r = document.documentElement, set = (k, v) => r.style.setProperty(k, v);
-    const bg = dark ? '#18222C' : '#FFFFFF';
+    const bg = dark ? '#1D2A30' : '#FFFDF9';
     set('--palm', primary);
     set('--palm-3', mix(primary, '#000000', dark ? .35 : .3));
     set('--palm-2', mix(primary, bg, dark ? .78 : .87));
@@ -46,11 +49,16 @@
     set('--sun', accent);
     set('--sun-2', mix(accent, bg, dark ? .8 : .84));
     set('--warn-ink', dark ? mix(accent, '#FFFFFF', .3) : mix(accent, '#000000', .45));
+    set('--coral', dark ? '#FF9A7A' : '#D94F26'); set('--coral-2', dark ? '#3B2922' : '#FDE9E1');
     if (dark) {
-      set('--ink', '#E7EDF2'); set('--ink-2', '#BAC6D1'); set('--ink-3', '#93A2B0');
-      set('--mist', '#0F161C'); set('--paper', '#18222C'); set('--line', '#2C3A47'); set('--hover', '#1E2A35');
-      set('--rose', '#F0776F'); set('--rose-2', '#3A2428'); set('--sky', '#7FB2EA'); set('--sky-2', '#1D2C3D');
-    } else ['--ink', '--ink-2', '--ink-3', '--mist', '--paper', '--line', '--hover', '--rose', '--rose-2', '--sky', '--sky-2'].forEach(k => r.style.removeProperty(k));
+      set('--ink', '#F2EDE3'); set('--ink-2', '#C9D2D4'); set('--ink-3', '#A7B6BA');
+      set('--mist', '#121D22'); set('--paper', '#1D2A30'); set('--line', '#354A52'); set('--hover', '#26363D');
+      set('--rose', '#FF8A80'); set('--rose-2', '#3B2626'); set('--sky', '#8FC3F2'); set('--sky-2', '#21384A');
+    } else {
+      set('--ink', '#22333B'); set('--ink-2', '#42565F'); set('--ink-3', '#5B6E77');
+      set('--mist', '#FFF6E9'); set('--paper', '#FFFDF9'); set('--line', '#E7D9C3'); set('--hover', '#FFF1DC');
+      set('--rose', '#B42318'); set('--rose-2', '#FDECEA'); set('--sky', '#1D5FA8'); set('--sky-2', '#E3EEFA');
+    }
     r.dataset.theme = dark ? 'dark' : 'light';
     r.style.colorScheme = dark ? 'dark' : 'light';
     set('--fs', (SIZES.find(s => s.id === a.size) || SIZES[1]).fs);
