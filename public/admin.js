@@ -177,7 +177,7 @@ VIEWS.home = () => {
   ${!ME().admin ? `<p class="muted" style="margin-top:-6px">مرحباً ${esc(ME().name)} 👋</p>` : ''}
   <div class="figures"${canFin() ? '' : ' style="grid-template-columns:1fr"'}>
     <button class="fig" onclick="go('attendance')"><span>حضور اليوم</span><b class="num">${present} / ${act_.length}</b><small>${marked < act_.length ? `بقي ${act_.length - marked} بدون تسجيل` : 'اكتمل التسجيل'}</small></button>
-    ${canFin() ? `<button class="fig" onclick="UI.finTab='payments';go('finance')"><span>المقبوض هذا الشهر</span><b class="num money-ok">${fmt(income)}</b><small>${mf.books || mf.other ? `رسوم ${fmt(mf.fees)}${mf.books ? ` · كتب ${fmt(mf.books)}` : ''}${mf.other ? ` · أخرى ${fmt(mf.other)}` : ''}` : cur()}</small></button>
+    ${canFin() ? `<button class="fig" onclick="UI.finTab='payments';go('finance')"><span>إجمالي إيرادات هذا الشهر</span><b class="num money-ok">${fmt(income)}</b><small>${mf.books || mf.other ? `رسوم ${fmt(mf.fees)}${mf.books ? ` · كتب ${fmt(mf.books)}` : ''}${mf.other ? ` · إيرادات أخرى ${fmt(mf.other)}` : ''}` : cur()}</small></button>
     <button class="fig" onclick="UI.finTab='debts';go('finance')"><span>مبالغ متأخرة</span><b class="num money-bad">${fmt(owed)}</b><small>${debtors.length} طالب</small></button>
     <button class="fig" onclick="go('reports')"><span>صافي الشهر</span><b class="num">${fmt(income - spent)}</b><small>${partners().map(p => `${esc(p.name)}: ${fmt((income - spent) * N(p.share) / 100)}`).join(' · ')}</small></button>` : ''}
   </div>
@@ -193,7 +193,7 @@ VIEWS.home = () => {
     </div>
     <div>
       ${canFin() ? `<section class="panel"><h2>الدخل والمصروف — آخر 6 أشهر</h2>${chart6()}
-        <div class="board-legend" style="margin-top:10px"><span><i style="background:var(--palm)"></i>مقبوضات</span><span><i style="background:var(--rose)"></i>مصروفات</span></div></section>` : ''}
+        <div class="board-legend" style="margin-top:10px"><span><i style="background:var(--palm)"></i>إجمالي الإيرادات</span><span><i style="background:var(--rose)"></i>مصروفات</span></div></section>` : ''}
       <section class="panel"><h2>فعاليات قادمة ${can('comms') ? '<button class="btn sm ghost" onclick="annForm()">+ فعالية</button>' : ''}</h2>
         ${upcoming.length ? upcoming.map(a => `<div class="list-row"><b>${esc(a.title)}</b><span class="tag info">${esc(a.eventDate)}</span></div>`).join('') : '<p class="empty">لا توجد فعاليات قادمة</p>'}
       </section>
@@ -238,10 +238,10 @@ async function markAllPresent(date) {
 }
 function chart6() {
   const ms = lastMonths(6);
-  const data = ms.map(m => ({ m, i: sumBy(D.payments.filter(p => monthOf(p.date) === m), p => p.amount), o: sumBy(D.expenses.filter(e => monthOf(e.date) === m), e => e.amount) }));
+  const data = ms.map(m => { const f = monthFin(m); return { m, i: f.inc, o: f.out }; });
   const max = Math.max(1, ...data.map(d => Math.max(d.i, d.o)));
   return `<div class="chart">${data.map(d => `<div class="m"><div class="bars">
-    <div class="bar in" style="height:${d.i / max * 100}%" title="مقبوضات ${fmt(d.i)}"></div>
+    <div class="bar in" style="height:${d.i / max * 100}%" title="إجمالي الإيرادات ${fmt(d.i)}"></div>
     <div class="bar out" style="height:${d.o / max * 100}%" title="مصروفات ${fmt(d.o)}"></div></div>
     <label>${new Date(d.m + '-15').toLocaleDateString('ar-SA-u-ca-gregory', { month: 'short' })}</label></div>`).join('')}</div>`;
 }
@@ -457,8 +457,11 @@ const FIN = {
   payments() {
     const m = UI.payMonth ?? monthOf(D.today);
     const list = D.payments.filter(p => !m || monthOf(p.date) === m);
+    const mf = m ? monthFin(m) : { fees: sumBy(D.payments, p => p.amount), books: sumBy(bookPaysIn(), p => p.amount), other: sumBy(D.incomes || [], x => x.amount) };
+    const totalInc = mf.fees + mf.books + mf.other;
     return `<div class="filters"><select onchange="UI.payMonth=this.value;render()" aria-label="الشهر"><option value="" ${!m ? 'selected' : ''}>كل الأشهر</option>${activeMonths().reverse().map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${monthName(x)}</option>`).join('')}</select></div>
-    <section class="panel"><h2>${m ? 'المقبوضات في ' + monthName(m) : 'كل المقبوضات'} <span class="money-ok">${money(sumBy(list, p => p.amount))}</span> <button class="btn sm" onclick="csv('payments')">تصدير Excel</button></h2><div class="tbl-wrap"><table><thead><tr><th>الإيصال</th><th>الطالب</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th><th></th></tr></thead><tbody>
+    <section class="panel"><h2>${m ? 'إجمالي إيرادات ' + monthName(m) : 'إجمالي الإيرادات'} <span class="money-ok">${money(totalInc)}</span> <button class="btn sm" onclick="csv('payments')">تصدير Excel</button></h2>
+    <p class="muted" style="margin-top:0">رسوم ${fmt(mf.fees)} · كتب ${fmt(mf.books)} · إيرادات أخرى ${fmt(mf.other)} ${cur()} — والجدول بالأسفل يعرض دفعات الرسوم فقط.</p><div class="tbl-wrap"><table><thead><tr><th>الإيصال</th><th>الطالب</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th><th></th></tr></thead><tbody>
     ${list.map(p => `<tr><td class="num">#${p.receiptNo || '—'}</td><td>${esc(p.studentName)}</td><td class="money-ok">${money(p.amount)}</td><td>${esc(p.method || '')}</td><td class="num">${esc(p.date)}</td>
       <td class="actions"><button class="btn sm" onclick="printReceipt('${p.id}')">طباعة</button><button class="btn sm" onclick="paymentForm(null,'${p.id}')">تعديل</button><button class="btn sm" onclick="payToBook('${p.id}')">تحويل لكتب</button><button class="btn sm danger" onclick="del('payments','${p.id}','هذا الإيصال')">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا توجد دفعات في هذا الشهر</td></tr>'}
     </tbody></table></div></section>`;
@@ -678,12 +681,13 @@ VIEWS.staff = () => {
   return `<div class="head"><div><h1>الموظفون والرواتب</h1><p>إجمالي الرواتب الشهرية: ${money(total)}</p></div>
     <div class="actions"><button class="btn primary" onclick="staffForm()">+ موظف</button></div></div>
   <section class="panel"><div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>الوظيفة</th><th>الصفوف</th><th>الجوال</th><th>الراتب</th><th>راتب ${monthName(m)}</th><th></th></tr></thead><tbody>
-  ${list.map(x => { const paid = D.expenses.find(e => e.staffId === x.id && e.month === m);
+  ${list.map(x => { const soleActive = list.filter(y => y.status !== 'inactive').length === 1;
+    const paid = D.expenses.find(e => (e.staffId === x.id && e.month === m) || (e.category === 'رواتب' && monthOf(e.date) === m && ((e.title || '').includes(x.name) || soleActive)));
     return `<tr class="${x.status === 'inactive' ? 'dim' : ''}"><td><b>${esc(x.name)}</b></td><td>${esc(x.role || '')}</td><td>${esc(x.classes || '')}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${money(x.salary)}</td>
-    <td>${paid ? '<span class="tag ok">مصروف</span>' : x.status === 'inactive' ? '—' : `<button class="btn sm primary" onclick="paySalary('${x.id}')">صرف الراتب</button>`}</td>
+    <td>${paid ? `<span class="tag ok" title="مسجّل في المصروفات: ${esc(paid.title)}">مصروف ✓</span>` : x.status === 'inactive' ? '—' : `<button class="btn sm primary" onclick="paySalary('${x.id}')">صرف الراتب</button>`}</td>
     <td class="actions"><button class="btn sm" onclick="staffForm('${x.id}')">تعديل</button><button class="btn sm danger" onclick="del('staff','${x.id}','هذا الموظف')">حذف</button></td></tr>`; }).join('')
     || '<tr><td colspan="7" class="empty">لم تضف أي موظف بعد<br><button class="btn primary" onclick="staffForm()">أضف أول موظف</button></td></tr>'}
-  </tbody></table></div><p class="muted">صرف الراتب يسجّله تلقائياً كمصروف في بند "رواتب".</p></section>`;
+  </tbody></table></div><p class="muted">صرف الراتب يسجّله تلقائياً كمصروف في بند "رواتب". ولو سجّلت الراتب يدوياً كمصروف في نفس الشهر يظهر "مصروف ✓" ويتعطّل الزر منعاً للتكرار.</p></section>`;
 };
 function staffForm(id) {
   const x = id ? D.staff.find(s => s.id === id) : {};
@@ -840,23 +844,12 @@ VIEWS.reports = () => {
     <section class="panel"><h2>حركة الطلاب</h2><div class="list-row"><span>التحق في ${monthName(m)}</span><b>${joined}</b></div></section></div>
   </div>
 
-  ${partnersPanel()}
+  <section class="panel"><h2>ملخص كل الأشهر ونصيب الشركاء</h2><p class="muted" style="margin-top:0">موجود في الحسابات حتى لا يتكرر الرقم في مكانين.</p><button class="btn" onclick="UI.accTab='months';go('accounts')">فتح الحسابات ← الأشهر</button></section>
   <section class="panel"><h2>تصدير ونسخ احتياطي</h2><div class="actions">
     <button class="btn" onclick="exportStudents()">الطلاب (Excel)</button><button class="btn" onclick="csv('payments')">الدفعات (Excel)</button><button class="btn" onclick="csv('expenses')">المصروفات (Excel)</button><button class="btn" onclick="csv('books')">الكتب (Excel)</button>
     <a class="btn primary" href="/api/backup" download>تنزيل نسخة احتياطية كاملة</a></div>
     <p class="muted">ننصح بتنزيل نسخة احتياطية مرة كل شهر وحفظها في مكان آمن.</p></section>`;
 };
-function partnersPanel() {
-  const P = partners(), ms = activeMonths();
-  const rows = ms.map(monthFin);
-  const tot = { fees: sumBy(rows, r => r.fees), books: sumBy(rows, r => r.books), other: sumBy(rows, r => r.other), inc: sumBy(rows, r => r.inc), out: sumBy(rows, r => r.out) }; tot.net = tot.inc - tot.out;
-  const share = (net, p) => net * (N(p.share) / 100);
-  return `<section class="panel"><h2>ملخص كل الأشهر ونصيب الشركاء <span class="muted">${P.map(p => `${esc(p.name)} ${fmt(p.share)}٪`).join(' · ')}</span></h2>
-  <div class="tbl-wrap"><table><thead><tr><th>الشهر</th><th>رسوم</th><th>كتب</th><th>أخرى</th><th>إجمالي المقبوض</th><th>المصروفات</th><th>الصافي</th>${P.map(p => `<th>نصيب ${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map(r => `<tr${r.m === UI.repMonth ? ' style="background:var(--palm-2)"' : ''}><td><b>${monthName(r.m)}</b></td><td>${money(r.fees)}</td><td>${money(r.books)}</td><td>${money(r.other)}</td><td class="money-ok">${money(r.inc)}</td><td class="money-bad">${money(r.out)}</td><td><b>${money(r.net)}</b></td>${P.map(p => `<td><b class="${r.net < 0 ? 'money-bad' : ''}">${money(share(r.net, p))}</b></td>`).join('')}</tr>`).join('')}
-  <tr style="border-top:2px solid var(--line)"><td><b>الإجمالي</b></td><td><b>${money(tot.fees)}</b></td><td><b>${money(tot.books)}</b></td><td><b>${money(tot.other)}</b></td><td class="money-ok"><b>${money(tot.inc)}</b></td><td class="money-bad"><b>${money(tot.out)}</b></td><td><b>${money(tot.net)}</b></td>${P.map(p => `<td><b>${money(share(tot.net, p))}</b></td>`).join('')}</tr>
-  </tbody></table></div><p class="muted">المقبوض (رسوم + ما حُصّل من الكتب) يُحسب حسب تاريخ الدفع، والصافي = المقبوض − كل المصروفات (ومنها شراء الكتب). تعديل الأسماء والنسب من الإعدادات.</p></section>`;
-}
 function downloadCsv(name, rows) {
   const body = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a');
@@ -1277,7 +1270,8 @@ VIEWS.settings = () => {
     <label class="f">تأكيد الجديدة<input type="password" name="confirm" required minlength="6" autocomplete="new-password"></label>
   </div><div class="actions" style="margin-top:14px"><button class="btn primary">تغيير كلمة المرور</button></div></form>`;
   if (!can('settings')) return head + `<section class="panel"><h2>صلاحياتك</h2><div class="opts">${(ME().perms || []).map(p => `<span class="tag info">${PERM_LABELS[p] || p}</span>`).join(' ') || '<span class="muted">عرض فقط</span>'}</div><p class="muted">لتعديل صلاحياتك تواصل مع المدير.</p></section>` + myPw;
-  return head + `${ME().admin ? usersPanel() : ''}
+  return head + `<section class="panel"><h2>المظهر</h2><p class="muted" style="margin-top:0">الألوان والخط والوضع الليلي وصور الروضة.</p><button class="btn" onclick="go('appearance')">🎨 فتح إعدادات المظهر</button></section>
+  ${ME().admin ? usersPanel() : ''}
   <form class="panel" onsubmit="saveSettings(event)"><h2>بيانات الروضة</h2><div class="grid g2">
     <label class="f">اسم الروضة<input name="schoolName" value="${esc(s.schoolName)}"></label>
     <label class="f">جوال الروضة (واتساب)<input name="phone" value="${esc(s.phone || '')}"></label>
@@ -1540,12 +1534,12 @@ const ACC = {
     ${list.map(x => `<div class="list-row"><span><b>${esc(x.title)}</b> <span class="tag mute">${esc(x.category || 'أخرى')}</span> <span class="muted">${esc(fmtDate(x.date))}${x.note ? ' · ' + esc(x.note) : ''}</span></span><span class="actions"><b class="money-ok">${money(x.amount)}</b>${can('finance') ? `<button class="btn sm" onclick="incomeForm('${x.id}')">تعديل</button>` : ''}<button class="btn sm danger" onclick="del('incomes','${x.id}','هذا الإيراد')">حذف</button></span></div>`).join('') || '<p class="empty">لا توجد إيرادات أخرى في هذه الفترة</p>'}</section>`;
   },
 };
-const INCOME_CATS = ['رسوم تسجيل', 'مواصلات', 'زي مدرسي', 'رحلات وفعاليات', 'دعم وتبرعات', 'أخرى'];
+const INCOME_CATS = ['رسوم إضافية', 'رسوم تسجيل', 'مواصلات', 'زي مدرسي', 'رحلات وفعاليات', 'دعم وتبرعات', 'أخرى'];
 function incomeForm(id) {
   const x = id ? (D.incomes || []).find(i => i.id === id) || {} : {};
   modal(`<h2>${id ? 'تعديل إيراد' : 'تسجيل إيراد آخر'}</h2><div class="grid g2">
     <label class="f">البيان *<input name="title" required placeholder="مثال: رسوم تسجيل 3 طلاب" value="${esc(x.title || '')}"></label>
-    <label class="f">التصنيف<select name="category">${INCOME_CATS.map(c => `<option ${c === x.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <label class="f">التصنيف<select name="category">${[...new Set([x.category, ...INCOME_CATS].filter(Boolean))].map(c => `<option ${c === x.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="f">المبلغ *<input type="number" min="1" step="any" name="amount" required value="${esc(x.amount ?? '')}"></label>
     <label class="f">التاريخ<input type="date" name="date" value="${esc(x.date || D.today)}"></label>
     <label class="f">طريقة الدفع<select name="method">${methodOpts(x.method)}</select></label>
