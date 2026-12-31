@@ -1,7 +1,7 @@
 /* ====== روضة نور ومكة — لوحة الإدارة ====== */
 let D = null;                 // كل البيانات
 let VIEW = 'home';
-const UI = { finTab: 'payments', attDate: null, attClass: '', stQ: '', stClass: '', stStatus: 'active', repMonth: null, expMonth: '', commTab: 'ann' };
+const UI = { finTab: 'payments', attDate: null, attClass: '', stQ: '', stClass: '', stStatus: 'active', repMonth: null, expMonth: '' };
 
 /* ---------- أدوات ---------- */
 const $ = s => document.querySelector(s);
@@ -133,10 +133,10 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 const ME = () => D.me || { admin: true, perms: [] };
 const can = p => ME().admin || (ME().perms || []).includes(p);
 const canFin = () => can('finance') || can('reports');
-const VIEW_PERM = { attendance: 'attendance', students: 'students', teach: 'teach', finance: 'finance', staff: 'staff', comms: 'comms', reports: 'reports', accounts: 'reports', develop: 'develop', appearance: 'settings' };
+const VIEW_PERM = { attendance: 'attendance', students: 'students', teach: 'teach', finance: 'finance', staff: 'staff', reports: 'reports', accounts: 'reports', appearance: 'settings' };
 const viewAllowed = v => !VIEW_PERM[v] || can(VIEW_PERM[v]);
 const PERM_LABELS = { attendance: '✅ الحضور', students: '👧 الطلاب (إضافة وتعديل)', teach: '📚 التعليم والدرجات', finance: '💰 المالية (دفعات، مصروفات، كتب)',
-  reports: '📊 التقارير ونصيب الشركاء', staff: '🧑‍🏫 الموظفون والرواتب', comms: '📣 التواصل (إعلانات وملاحظات)', develop: '🚀 خطة التطوير', settings: '⚙️ الإعدادات والمظهر', delete: '🗑️ الحذف' };
+  reports: '📊 التقارير ونصيب الشركاء', staff: '🧑‍🏫 الموظفون والرواتب', comms: '📣 الإعلانات والملاحظات اليومية', settings: '⚙️ الإعدادات والمظهر', delete: '🗑️ الحذف' };
 
 function render() {
   if (!D) return;
@@ -711,45 +711,7 @@ async function paySalary(id) {
   await act('POST', `/api/staff/${id}/pay-salary`, { amount: amt }, 'تم صرف الراتب وتسجيله في المصروفات');
 }
 
-/* ---------- التواصل ---------- */
-VIEWS.comms = () => {
-  const tabs = [['ann', 'الإعلانات والفعاليات'], ['notes', 'الملاحظات اليومية'], ['bulk', 'رسالة جماعية']];
-  return `<div class="head"><div><h1>التواصل مع أولياء الأمور</h1><p>كل ما تنشره هنا يظهر في بوابة ولي الأمر</p></div></div>
-  <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${UI.commTab === k}" onclick="UI.commTab='${k}';render()">${l}</button>`).join('')}</div>
-  ${COMM[UI.commTab]()}`;
-};
-const COMM = {
-  ann() {
-    return `<section class="panel"><h2>الإعلانات <button class="btn sm primary" onclick="annForm()">+ إعلان أو فعالية</button></h2>
-    ${D.announcements.map(a => `<div class="list-row"><div><b>${esc(a.title)}</b> ${a.audience && a.audience !== 'all' ? `<span class="tag mute">${esc(a.audience)}</span>` : ''}${a.eventDate ? ` <span class="tag info">${esc(a.eventDate)}</span>` : ''}${a.body ? `<div>${esc(a.body)}</div>` : ''}<div class="muted">${esc(a.date)}</div></div>
-      <div class="actions"><button class="btn sm" onclick="bulkFor('${a.id}')">إرسال بواتساب</button><button class="btn sm danger" onclick="del('announcements','${a.id}','هذا الإعلان')">حذف</button></div></div>`).join('') || '<p class="empty">لا توجد إعلانات. أضف إعلاناً مثل: "رحلة إلى حديقة الحيوان يوم الخميس"</p>'}</section>`;
-  },
-  notes() {
-    return `<section class="panel"><h2>الملاحظات اليومية <button class="btn sm primary" onclick="noteForm()">+ ملاحظة</button></h2>
-    <p class="muted" style="margin-top:0">سجّل ملاحظة لطفل أو لصف كامل (مثال: "تعلّمنا اليوم حرف الباء"). تظهر لولي الأمر في البوابة.</p>
-    ${D.notes.slice(0, 60).map(n => { const s = studentById(n.studentId); return `<div class="list-row"><div><b>${esc(s?.name || '—')}</b> <span class="tag mute">${esc(n.type)}</span>${n.mood ? ` <span class="tag info">${esc(n.mood)}</span>` : ''}<div>${esc(n.text)}</div></div>
-      <div class="actions"><span class="muted">${esc(n.date)}</span><button class="btn sm danger" onclick="del('notes','${n.id}','هذه الملاحظة')">حذف</button></div></div>`; }).join('') || '<p class="empty">لا توجد ملاحظات بعد</p>'}</section>`;
-  },
-  bulk() {
-    return `<section class="panel"><h2>رسالة جماعية لأولياء الأمور</h2>
-    <div class="grid g2"><label class="f">الصف<select id="bulk-cls" onchange="bulkPreview()"><option value="">كل الصفوف</option>${classes().map(c => `<option>${esc(c)}</option>`).join('')}</select></label></div>
-    <label class="f" style="margin-top:12px">نص الرسالة<textarea id="bulk-text" oninput="bulkPreview()" placeholder="السلام عليكم، نذكّركم بأن غداً إجازة…"></textarea></label>
-    <p class="muted">واتساب لا يسمح بالإرسال الجماعي التلقائي من المتصفح، لذلك يظهر زر لكل ولي أمر يفتح المحادثة والرسالة جاهزة.</p>
-    <div id="bulk-list"></div></section>`;
-  },
-};
-function bulkPreview() {
-  const cls = $('#bulk-cls')?.value, text = $('#bulk-text')?.value || '';
-  const list = active().filter(s => s.parent_phone && (!cls || s.grade === cls));
-  $('#bulk-list').innerHTML = text.trim() ? list.map(s => `<div class="list-row"><span>${esc(s.parent_name || 'ولي أمر')} — ${esc(s.name)}</span><a class="btn sm wa" target="_blank" rel="noopener" href="${waLink(s.parent_phone, text)}" onclick="this.classList.remove('wa');this.textContent='تم الفتح ✓'">إرسال</a></div>`).join('') || '<p class="empty">لا يوجد أولياء أمور لديهم أرقام في هذا الصف</p>' : '';
-}
-function bulkFor(aid) {
-  const a = D.announcements.find(x => x.id === aid);
-  UI.commTab = 'bulk'; render();
-  if (a.audience && a.audience !== 'all') $('#bulk-cls').value = a.audience;
-  $('#bulk-text').value = `📣 ${a.title}${a.body ? '\n' + a.body : ''}${a.eventDate ? '\nالموعد: ' + a.eventDate : ''}\n— ${D.settings.schoolName}`;
-  bulkPreview();
-}
+/* ---------- الإعلانات والملاحظات (نماذج تُفتح من الرئيسية وصفحة الطالب) ---------- */
 function annForm() {
   modal(`<h2>إعلان أو فعالية جديدة</h2><div class="grid g2">
     <label class="f" style="grid-column:1/-1">العنوان *<input name="title" required placeholder="مثال: حفل نهاية الفصل"></label>
@@ -844,7 +806,6 @@ VIEWS.reports = () => {
     <section class="panel"><h2>حركة الطلاب</h2><div class="list-row"><span>التحق في ${monthName(m)}</span><b>${joined}</b></div></section></div>
   </div>
 
-  <section class="panel"><h2>ملخص كل الأشهر ونصيب الشركاء</h2><p class="muted" style="margin-top:0">موجود في الحسابات حتى لا يتكرر الرقم في مكانين.</p><button class="btn" onclick="UI.accTab='months';go('accounts')">فتح الحسابات ← الأشهر</button></section>
   <section class="panel"><h2>تصدير ونسخ احتياطي</h2><div class="actions">
     <button class="btn" onclick="exportStudents()">الطلاب (Excel)</button><button class="btn" onclick="csv('payments')">الدفعات (Excel)</button><button class="btn" onclick="csv('expenses')">المصروفات (Excel)</button><button class="btn" onclick="csv('books')">الكتب (Excel)</button>
     <a class="btn primary" href="/api/backup" download>تنزيل نسخة احتياطية كاملة</a></div>
@@ -1575,106 +1536,6 @@ function exportPL() {
   downloadCsv('الأرباح-والخسائر', [['الشهر', 'رسوم', 'كتب', 'أخرى', 'الإيرادات', 'المصروفات', 'الصافي'],
     ...d.months.map(m => [monthName(m.m), m.fees, m.books, m.other, m.inc, m.out, m.net]), ['الإجمالي', d.fees, d.books, d.otherT, d.inc, d.out, d.net],
     [], ['المصروفات حسب البند', ''], ...Object.entries(d.exp).map(([k, v]) => [k, v])]);
-}
-
-/* ---------- التطوير: مؤشرات الأداء وخطة تطوير العمل والمكان ---------- */
-const AREAS = ['المكان والبيئة', 'التعليم', 'أولياء الأمور والتسويق', 'الإدارة والمالية', 'الموظفون', 'الصحة والسلامة'];
-const IMP_STATUS = [['idea', '💡 أفكار'], ['doing', '🔨 قيد التنفيذ'], ['done', '✅ تم']];
-const PRIO = { high: ['عالية', 'bad'], mid: ['متوسطة', 'warn'], low: ['منخفضة', 'mute'] };
-// مكتبة أفكار مقترحة لتطوير الروضة: [المجال، العنوان، الشرح، تكلفة تقديرية بالريال]
-const IDEAS = [
-  ['المكان والبيئة', 'ركن قراءة مريح في كل فصل', 'رف كتب منخفض، وسائد، سجادة وإضاءة دافئة. يرفع حب القراءة ويعطي الطفل مكاناً هادئاً.', 800],
-  ['المكان والبيئة', 'تقسيم الفصل إلى أركان تعلم', 'ركن الفن، ركن العلوم، ركن البناء والمكعبات، ركن التمثيل. الطفل يتعلم باللعب ويتنقل بين الأركان.', 1500],
-  ['المكان والبيئة', 'تظليل الساحة وعشب صناعي وألعاب آمنة', 'مظلات، عشب صناعي، زحليقة وأرجوحة بأرضية مطاطية. أهم ما يجذب الأهالي في الزيارة الأولى.', 8000],
-  ['المكان والبيئة', 'جداريات تعليمية بالعربي والإنجليزي', 'الحروف، الأرقام، الألوان، الأيام، على الجدران والممرات بألوان مبهجة.', 600],
-  ['المكان والبيئة', 'ركن عرض أعمال الأطفال عند المدخل', 'لوحة تتغير كل أسبوع بأعمال الأطفال، يراها الأهالي يومياً.', 300],
-  ['المكان والبيئة', 'حديقة صغيرة يزرعها الأطفال', 'أصص وبذور يتابعها الأطفال أسبوعياً، مرتبطة بدروس العلوم.', 400],
-  ['المكان والبيئة', 'تحسين الإضاءة والتهوية والتكييف', 'إضاءة بيضاء كافية، تنظيف وصيانة المكيفات قبل الصيف.', 3000],
-  ['التعليم', 'شاشة تفاعلية أو بروجكتر لكل فصل', 'لعرض القصص والأناشيد والفيديوهات التعليمية القصيرة.', 2500],
-  ['التعليم', 'تقرير مهارات لكل طفل كل شهرين', 'تقييم القراءة والحساب والسلوك يُرسل لولي الأمر (الدرجات موجودة في البرنامج).', 0],
-  ['التعليم', 'رحلة تعليمية كل فصل دراسي', 'مزرعة، مكتبة عامة، متحف، مركز علوم — بموافقة الأهالي ورسوم رمزية.', 1500],
-  ['التعليم', 'حقيبة نشاط منزلية أسبوعية', 'ورقة نشاط ممتعة يعملها الطفل مع أهله في الإجازة الأسبوعية.', 500],
-  ['التعليم', 'نادي روبوت وبرمجة مبسطة للكبار', 'ساعة أسبوعية بألعاب برمجة بدون شاشة ثم بتطبيقات بسيطة.', 2000],
-  ['أولياء الأمور والتسويق', 'حساب انستقرام/سناب للروضة', 'صور الفعاليات والإنجازات (بموافقة الأهالي) — أقوى تسويق مجاني.', 0],
-  ['أولياء الأمور والتسويق', 'يوم مفتوح للتسجيل', 'جولة للأهالي وأنشطة للأطفال وخصم لمن يسجّل في نفس اليوم.', 500],
-  ['أولياء الأمور والتسويق', 'برنامج "رشّح صديقاً"', 'خصم شهر أو نصف شهر لولي الأمر الذي يجلب طالباً جديداً.', 0],
-  ['أولياء الأمور والتسويق', 'استبيان رضا أولياء الأمور', 'استبيان قصير كل فصل (نموذج جوجل) لمعرفة ما يحبونه وما يزعجهم.', 0],
-  ['أولياء الأمور والتسويق', 'لوحة خارجية وموقع على خرائط جوجل', 'لوحة واضحة بالاسم والجوال، وتسجيل الروضة في خرائط جوجل مع صور.', 1200],
-  ['أولياء الأمور والتسويق', 'مجلس أمهات شهري', 'لقاء قصير لعرض ما تعلمه الأطفال وسماع الاقتراحات.', 200],
-  ['الإدارة والمالية', 'خصم للدفع الفصلي أو السنوي مقدماً', 'مثلاً 5٪ للدفع عن فصل كامل — يحسّن السيولة ويقلل المتأخرات.', 0],
-  ['الإدارة والمالية', 'جهاز مدى للدفع', 'يسهّل الدفع على الأهالي ويقلل النقد في الروضة.', 0],
-  ['الإدارة والمالية', 'هدف ربح شهري ومتابعته', 'حدد هدفاً من صفحة الحسابات وراجع الأرباح والخسائر أول كل شهر.', 0],
-  ['الإدارة والمالية', 'تذكير المتأخرات أول كل شهر', 'زر التذكير بالواتساب موجود في المالية ← المتأخرات.', 0],
-  ['الإدارة والمالية', 'مراجعة الفواتير والمشتريات شهرياً', 'الكهرباء والماء والمشتريات: أين يمكن التوفير؟', 0],
-  ['الموظفون', 'دورة تدريبية للمعلمات', 'التعلم باللعب وإدارة الصف والتعامل مع الطفل كثير الحركة.', 1000],
-  ['الموظفون', 'حافز شهري للمعلمة المتميزة', 'مكافأة رمزية وشهادة، حسب إنجاز المهام في قسم التعليم.', 300],
-  ['الموظفون', 'اجتماع أسبوعي 20 دقيقة', 'مراجعة خطة الأسبوع والأطفال الذين يحتاجون متابعة.', 0],
-  ['الموظفون', 'وصف مهام مكتوب لكل موظف', 'يوضح المسؤوليات ويقلل الخلافات.', 0],
-  ['الصحة والسلامة', 'حقيبة إسعافات وتدريب المعلمات', 'حقيبة مكتملة ودورة إسعافات أولية للمعلمات.', 600],
-  ['الصحة والسلامة', 'كاميرات في الممرات والساحة', 'تزيد ثقة الأهالي وتحمي الأطفال والمعلمات.', 2500],
-  ['الصحة والسلامة', 'خطة إخلاء وطفايات حريق', 'لوحات خروج، طفايات صالحة، وتدريب إخلاء مرة كل فصل.', 800],
-  ['الصحة والسلامة', 'حماية الزوايا والمقابس وتثبيت الأثاث', 'واقيات زوايا وأغطية مقابس وتثبيت الرفوف في الجدار.', 300],
-  ['الصحة والسلامة', 'سجل استلام الأطفال', 'تسجيل من استلم الطفل يومياً وأسماء المصرح لهم فقط.', 0],
-];
-function kpis() {
-  const act_ = active(), cap = sumBy(D.settings.classes || [], c => c.capacity);
-  const since = addDays(D.today, -30), att = D.attendance.filter(a => a.date >= since);
-  const attRate = att.length ? Math.round(att.filter(a => ['present', 'late'].includes(a.status)).length / att.length * 100) : null;
-  const newM = D.students.filter(s => monthOf(s.join_date) === monthOf(D.today)).length;
-  const left = D.students.filter(s => s.status === 'inactive').length;
-  const out = [
-    ['الطلاب المستمرون', act_.length, cap ? `من طاقة ${cap} مقعد (${Math.round(act_.length / cap * 100)}٪ إشغال)` : 'حدد سعة كل صف من الإعدادات لمعرفة نسبة الإشغال', cap && act_.length / cap < .7 ? 'warn' : 'ok'],
-    ['التحقوا هذا الشهر', newM, 'هدف مقترح: 3 طلاب جدد شهرياً', newM >= 3 ? 'ok' : 'warn'],
-    ['نسبة الحضور (30 يوماً)', attRate === null ? '—' : attRate + '٪', attRate === null ? 'سجّل الحضور يومياً لتظهر النسبة' : attRate < 85 ? 'أقل من 85٪: تواصل مع أهالي كثيري الغياب' : 'ممتازة', attRate !== null && attRate < 85 ? 'warn' : 'ok'],
-    ['المنقطعون', left, D.students.length ? `${Math.round(left / D.students.length * 100)}٪ من كل المسجلين — اسأل عن سبب الانقطاع` : '', left ? 'warn' : 'ok'],
-  ];
-  if (canFin()) {
-    const b = D.students.map(bal), due = sumBy(b, x => x.totalDue), paid = sumBy(b, x => x.paid);
-    const lm = prevMonth(monthOf(D.today)), f = monthFin(lm);
-    out.push(['نسبة التحصيل', (due ? Math.round(paid / due * 100) : 100) + '٪', paid < due ? `المتأخر ${fmt(due - paid)} ${cur()}` : 'لا متأخرات', due && paid / due < .9 ? 'warn' : 'ok']);
-    if (act_.length) out.push(['ربح الطالب الواحد شهرياً', fmt((f.inc - f.out) / act_.length), `في ${monthName(lm)}: إيراد الطالب ${fmt(f.inc / act_.length)} − تكلفته ${fmt(f.out / act_.length)}`, f.inc >= f.out ? 'ok' : 'bad']);
-  }
-  return out;
-}
-VIEWS.develop = () => {
-  const items = D.improvements || [];
-  const open_ = items.filter(x => x.status !== 'done');
-  UI.ideaArea ||= AREAS[0];
-  const card = x => { const pr = PRIO[x.priority] || PRIO.mid; const nx = { idea: 'doing', doing: 'done' }[x.status];
-    return `<div class="imp-card"><div class="imp-top"><b>${esc(x.title)}</b><span class="tag ${pr[1]}">${pr[0]}</span></div>
-      <div class="muted">${esc(x.area || '')}${x.cost ? ` · ${money(x.cost)}` : ''}${x.due ? ` · قبل ${esc(fmtDate(x.due))}` : ''}${x.owner ? ` · ${esc(x.owner)}` : ''}</div>
-      ${x.note ? `<p class="imp-note">${esc(x.note)}</p>` : ''}
-      <div class="actions">${nx ? `<button class="btn sm primary" onclick="impMove('${x.id}','${nx}')">${nx === 'doing' ? 'ابدأ التنفيذ ←' : 'تم ✓'}</button>` : `<span class="muted">${x.doneDate ? 'أُنجز ' + esc(fmtDate(x.doneDate)) : ''}</span>`}
-      ${x.status === 'done' && x.cost && can('finance') ? `<button class="btn sm" onclick="expenseForm({title:'${esc(x.title).replace(/'/g, '')}',amount:${N(x.cost)},note:'من خطة التطوير'})">سجّل التكلفة كمصروف</button>` : ''}
-      <button class="btn sm ghost" onclick="impForm('${x.id}')">تعديل</button><button class="btn sm danger" onclick="del('improvements','${x.id}','هذه الفكرة')">حذف</button></div></div>`; };
-  return `<div class="head"><div><h1>التطوير</h1><p>مؤشرات الأداء وخطة تطوير العمل والمكان</p></div>
-    <div class="actions"><button class="btn primary" onclick="impForm()">+ فكرة تطوير</button></div></div>
-  <section class="panel"><h2>مؤشرات الأداء</h2><div class="kpis">${kpis().map(([t, v, h, c]) => `<div class="kpi ${c}"><span>${t}</span><b>${v}</b><small>${esc(h)}</small></div>`).join('')}</div></section>
-  <section class="panel"><h2>خطة التطوير <span class="muted">${open_.length} مفتوحة${sumBy(open_, x => x.cost) ? ` · الميزانية التقديرية ${fmt(sumBy(open_, x => x.cost))} ${cur()}` : ''}</span></h2>
-    <div class="kanban">${IMP_STATUS.map(([k, l]) => { const xs = items.filter(x => (x.status || 'idea') === k).sort((a, b) => ['high', 'mid', 'low'].indexOf(a.priority) - ['high', 'mid', 'low'].indexOf(b.priority));
-      return `<div class="kcol"><h3>${l} <span class="tag mute">${xs.length}</span></h3>${xs.map(card).join('') || '<p class="empty">لا يوجد</p>'}</div>`; }).join('')}</div></section>
-  <section class="panel"><h2>💡 أفكار مقترحة لتطوير الروضة <span class="muted">اضغط "أضف للخطة" لنقل الفكرة إلى خطتك وتعديلها</span></h2>
-    <div class="tabs" role="tablist">${AREAS.map(a => `<button role="tab" aria-selected="${UI.ideaArea === a}" onclick="UI.ideaArea='${a}';render()">${a}</button>`).join('')}</div>
-    ${IDEAS.filter(i => i[0] === UI.ideaArea).map(([a, t, d, c], i) => { const has = items.some(x => x.title === t);
-      return `<div class="list-row"><div><b>${t}</b><div class="muted">${d}${c ? ` · تكلفة تقديرية ${money(c)}` : ' · بدون تكلفة تقريباً'}</div></div>
-      ${has ? '<span class="tag ok">في الخطة ✓</span>' : `<button class="btn sm primary" onclick="addIdea(${IDEAS.findIndex(x => x[1] === t)})">أضف للخطة</button>`}</div>`; }).join('')}
-    <p class="muted">التكاليف تقديرية بالريال للتوجيه فقط.</p></section>`;
-};
-async function addIdea(i) { const [area, title, note, cost] = IDEAS[i]; await act('POST', '/api/improvements', { area, title, note, cost, status: 'idea', priority: 'mid' }, 'أُضيفت للخطة'); }
-async function impMove(id, status) { await act('PUT', `/api/improvements/${id}`, { status }, status === 'done' ? 'أحسنت! تم الإنجاز 🎉' : 'بدأ التنفيذ'); }
-function impForm(id) {
-  const x = id ? D.improvements.find(i => i.id === id) : { status: 'idea', priority: 'mid', area: AREAS[0] };
-  modal(`<h2>${id ? 'تعديل فكرة التطوير' : 'فكرة تطوير جديدة'}</h2><div class="grid g2">
-    <label class="f" style="grid-column:1/-1">العنوان *<input name="title" required value="${esc(x.title || '')}" placeholder="مثال: تظليل الساحة"></label>
-    <label class="f">المجال<select name="area">${AREAS.map(a => `<option ${a === x.area ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
-    <label class="f">الحالة<select name="status">${IMP_STATUS.map(([k, l]) => `<option value="${k}" ${k === x.status ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="f">الأولوية<select name="priority">${Object.entries(PRIO).map(([k, [l]]) => `<option value="${k}" ${k === x.priority ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="f">التكلفة التقديرية<input type="number" min="0" step="any" name="cost" value="${x.cost || ''}"></label>
-    <label class="f">الموعد المستهدف<input type="date" name="due" value="${esc(x.due || '')}"></label>
-    <label class="f">المسؤول<input name="owner" value="${esc(x.owner || '')}" list="staff-list"><datalist id="staff-list">${D.staff.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist></label>
-    <label class="f" style="grid-column:1/-1">تفاصيل<textarea name="note">${esc(x.note || '')}</textarea></label></div>
-    <div class="modal-actions"><button class="btn primary" value="ok">حفظ</button><button class="btn" value="cancel" formnovalidate>إلغاء</button></div>`,
-    async data => !!(await act(id ? 'PUT' : 'POST', id ? `/api/improvements/${id}` : '/api/improvements', data, 'تم الحفظ')));
 }
 
 /* ---------- النوافذ ---------- */
