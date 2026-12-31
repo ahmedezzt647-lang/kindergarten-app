@@ -653,7 +653,11 @@ app.post('/api/staff/:id/pay-salary', wrap(async (req, res) => {
   const st = await Staff.findOne({ id: req.params.id });
   if (!st) return res.status(404).json({ error: 'الموظف غير موجود' });
   const month = req.body.month || today().slice(0, 7);
-  const dup = await Expense.findOne({ staffId: st.id, month });
+  // منع التكرار أيضاً لو سُجّل الراتب يدوياً كمصروف "رواتب" في نفس الشهر (بلا staffId)
+  const monthExpenses = await Expense.find({ category: 'رواتب', date: new RegExp('^' + month) });
+  const soleActive = (await Staff.countDocuments({ status: { $ne: 'inactive' } })) === 1;
+  const dup = monthExpenses.find(e => (e.staffId === st.id && e.month === month) || (e.title || '').includes(st.name) || soleActive)
+    || await Expense.findOne({ staffId: st.id, month });
   if (dup && !req.body.force) return res.status(409).json({ error: `راتب ${month} مسجّل مسبقاً لهذا الموظف` });
   const e = await Expense.create({ id: newId(), title: `راتب ${st.name} — ${month}`, category: 'رواتب', amount: parseFloat(req.body.amount) || st.salary || 0, date: today(), staffId: st.id, month });
   res.json(e);
