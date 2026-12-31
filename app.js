@@ -425,7 +425,7 @@ app.put('/api/academic', wrap(async (req, res) => {
 }));
 
 // ---- المظهر ----
-const PALETTE_IDS = ['palm', 'blue', 'teal', 'purple', 'pink', 'orange', 'slate', 'custom'];
+const PALETTE_IDS = ['noor', 'palm', 'blue', 'teal', 'purple', 'pink', 'orange', 'slate', 'custom'];
 const isColor = c => /^#[0-9a-fA-F]{6}$/.test(String(c || ''));
 app.put('/api/appearance', wrap(async (req, res) => {
   const s = await getSettings();
@@ -436,6 +436,7 @@ app.put('/api/appearance', wrap(async (req, res) => {
   if (['normal', 'large', 'xlarge', 'huge'].includes(b.size)) cur.size = b.size;
   if (['plex', 'tajawal', 'cairo', 'almarai', 'noto'].includes(b.font)) cur.font = b.font;
   if (typeof b.dark === 'boolean') cur.dark = b.dark;
+  if (Number.isFinite(b.v)) cur.v = b.v;
   if (b.reset) { Object.keys(cur).forEach(k => k !== 'images' && delete cur[k]); }
   s.appearance = cur; s.markModified('appearance'); await s.save();
   res.json(cur);
